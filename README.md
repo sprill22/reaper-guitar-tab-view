@@ -1,5 +1,7 @@
 # Guitar Tab View for REAPER
 
+**Public beta · v2.25**
+
 A Lua ReaScript for viewing six-string guitar tablature, notation, chord positions, and the fretboard for the active take of the first selected MIDI item. The window follows item selection and uses the project's tempo and time signatures for its ruler.
 
 ## Compatibility

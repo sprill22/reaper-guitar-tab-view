@@ -2,6 +2,12 @@
 
 A Lua ReaScript for viewing six-string guitar tablature, notation, chord positions, and the fretboard for the active take of the first selected MIDI item. The window follows item selection and uses the project's tempo and time signatures for its ruler.
 
+## Compatibility
+
+**Tested on REAPER 7.86 on Windows.**
+
+If you try Guitar Tab View on macOS or Linux, please [report your results in a GitHub issue](https://github.com/sprill22/reaper-guitar-tab-view/issues/new). Include your OS and REAPER versions, and let us know what worked or what went wrong.
+
 ## Load the editor
 
 1. In REAPER, open **Actions > Show action list** and select the **Main** section.

@@ -1,6 +1,6 @@
 # Guitar Tab View for REAPER
 
-**Public beta · v2.25**
+**Public beta · v2.26**
 
 A Lua ReaScript for viewing six-string guitar tablature, notation, chord positions, and the fretboard for the active take of the first selected MIDI item. The window follows item selection and uses the project's tempo and time signatures for its ruler.
 
@@ -56,7 +56,7 @@ Choose **Position > Advanced chord tensions** on a chord to see the tensions sou
 
 The chord strip displays a vertical six-string diagram when a new note starts and at least two notes are sounding. Held notes count toward the chord until their MIDI note-off, and their strings stay fixed when you choose a position for the new notes. Strings run from low to high, left to right in the right-handed view and right to left in the left-handed view. A filled dot marks a fretted note, a hollow circle marks an open string, and an x marks an unused string. Diamonds mark every instance of the named chord root. A hollow diamond marks an open-string root. The fret label on the left identifies the top fret. Fret numbers and inlays sit behind the fingering. A name above the diagram identifies common chord shapes and inversions. When the pitch set has no recognized name, the strip shows its notes. A manually chosen root applies at that chord onset. If the pitches match a chord with that root and the lowest sounding pitch differs, the label includes the bass after a slash, such as G/B. With a manual root, a recognized chord in the upper notes can also be named over a separate bass, such as C/F#. With an unrecognized pitch set, the label identifies the chosen root in the note list.
 
-Each chord onset has a marker beneath its diagram. In the score, close chord onsets stack from left to right and spread back out when there is room. Hover over a marker to bring its diagram forward in a dense passage. In the duration-bar tab view, selecting a note also brings its hidden chord diagram forward. Click a box or marker to select and seek to the chord. Choose **Position** or right-click the box to switch positions. Chords with pitches that could not be assigned to a string show the count below the diagram.
+Repeated attacks of the same notes and fingering share one diagram in the visible passage. A change in pitches, fingering, or chord root starts a new diagram. A single-note passage also ends a run. Each displayed diagram has a marker beneath it. In the score, close chord onsets stack from left to right and spread back out when there is room. Hover over a marker to bring its diagram forward in a dense passage. In the duration-bar tab view, selecting a note also brings its hidden chord diagram forward. Click a box or marker to select and seek to the chord. Choose **Position** or right-click the box to switch positions. Chords with pitches that could not be assigned to a string show the count below the diagram.
 
 Use **Theme** to choose Light, Dark, Monochrome, or Follow REAPER theme. Under **Theme > Accent hue**, choose a preset or enter a hue from 0 to 359 degrees. It colors selections, the playhead, and fret markers in color themes. **Default teal** restores the original accents. Monochrome uses dark neutral backgrounds with light notation and tab. The editor remembers your choice.
 

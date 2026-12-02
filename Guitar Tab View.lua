@@ -1,5 +1,5 @@
 -- @description Guitar Tab View
--- @version 2.25
+-- @version 2.26
 -- @about
 --   View tablature, guitar notation, chord diagrams, and a playback fretboard
 --   for the selected REAPER MIDI take. Use Notation to switch between views.
@@ -520,6 +520,7 @@ end
 
 local function collectChords(notes, tuning)
   local chords, active, i = {}, {}, 1
+  local priorShape, run = nil, 0
   while i <= #notes do
     local first = notes[i]
     local j, picked = i, nil
@@ -551,10 +552,20 @@ local function collectChords(notes, tuning)
       end
       local base = positionOf(owners,tuning)
       local name, root = chordName(group,first.a)
-      local roots = {}
-      for lane, note in pairs(owners) do roots[lane] = note.pitch%12 == root end
-      chords[#chords+1] = {note=picked, a=first.a, start=first.start, name=name, roots=roots,
+      local roots, pitches, shape = {}, {}, {name,root or "-"}
+      for lane = 1, 6 do
+        local note = owners[lane]
+        if note then roots[lane] = note.pitch%12 == root end
+        shape[#shape+1] = frets[lane] or "x"
+      end
+      for _, note in ipairs(group) do pitches[#pitches+1] = note.pitch end
+      table.sort(pitches)
+      local signature = table.concat(shape,",")..":"..table.concat(pitches,",")
+      if signature ~= priorShape then run, priorShape = run+1,signature end
+      chords[#chords+1] = {note=picked, a=first.a, start=first.start, name=name, roots=roots, run=run,
                            frets=frets, base=base, rows=math.max(4,highest-base+1), unplaced=unplaced}
+    elseif picked then
+      priorShape = nil
     end
     i = j
   end
@@ -1647,6 +1658,25 @@ local function drawChords(l, viewEnd)
     end
   end
   table.sort(visible,function(a,b) return a.qn<b.qn end)
+  local function sameRun(event, chord, rep)
+    return event and chord and event.rep == rep and event.chord.run == chord.run
+  end
+  local note, selectedEvent, heldEvent = selected(), nil, nil
+  local representative, count = nil, 0
+  for _, event in ipairs(visible) do
+    if not sameRun(representative,event.chord,event.rep) then
+      count = count+1
+      representative, visible[count] = event,event
+    end
+    if not s.notation and note and note.lane and not note.muted and event.rep == s.repeatNumber then
+      local onset = event.chord.a
+      if onset == note.a then selectedEvent = representative
+      elseif not heldEvent and note.a < onset and note.b > onset+epsilon then heldEvent = representative end
+    end
+  end
+  for i = #visible,count+1,-1 do visible[i] = nil end
+  selectedEvent = selectedEvent or heldEvent
+
   local hoverMarker, nearest = nil, 9
   if hover(l.left-4,marker-2,width+4,14) then
     local mx = mousePosition()
@@ -1657,24 +1687,10 @@ local function drawChords(l, viewEnd)
   end
   s.hoverChord = hoverMarker
 
-  local note, selectedEvent = selected(), nil
-  if not s.notation and note and note.lane and not note.muted then
-    for _, event in ipairs(visible) do
-      if event.rep == s.repeatNumber then
-        local onset = event.chord.a
-        if onset == note.a then
-          selectedEvent = event
-          break
-        elseif not selectedEvent and note.a < onset and note.b > onset+epsilon then
-          selectedEvent = event
-        end
-      end
-    end
-  end
 
   local occupied, placed = l.left-6, {}
   local function show(event, x, active)
-    active = active or event == selectedEvent or (s.activeChord == event.chord and s.activeRep == event.rep)
+    active = active or event == selectedEvent or sameRun(event,s.activeChord,s.activeRep)
       or (not s.playQN and note and note.a == event.chord.a and s.repeatNumber == event.rep)
     drawChordBox(event.chord,x,top,boxW,boxH,active)
     if s.notation then
@@ -1691,7 +1707,7 @@ local function drawChords(l, viewEnd)
   end
   for _, event in ipairs(visible) do
     if s.notation then
-      local active = event == hoverMarker or (s.activeChord == event.chord and s.activeRep == event.rep)
+      local active = event == hoverMarker or sameRun(event,s.activeChord,s.activeRep)
       rect(event.anchor,marker+1,active and 2 or 1,active and 6 or 3,active and "text" or "border")
     else
       rect(event.anchor-1,marker,3,8,event == hoverMarker and "amber" or "teal")

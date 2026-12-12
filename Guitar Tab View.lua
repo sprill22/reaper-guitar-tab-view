@@ -1,5 +1,5 @@
 -- @description Guitar Tab View
--- @version 2.26
+-- @version 2.28
 -- @about
 --   View tablature, guitar notation, chord diagrams, and a playback fretboard
 --   for the selected REAPER MIDI take. Use Notation to switch between views.
@@ -518,6 +518,15 @@ local function chordTensions(notes, ppq)
   return content.."\n\nOptions depend on the key, chord progression, and voicing."
 end
 
+local function hasMultiplePitchClasses(notes)
+  if #notes < 2 then return false end
+  local pitchClass = notes[1].pitch%12
+  for i = 2, #notes do
+    if notes[i].pitch%12 ~= pitchClass then return true end
+  end
+  return false
+end
+
 local function collectChords(notes, tuning)
   local chords, active, i = {}, {}, 1
   local priorShape, run = nil, 0
@@ -538,7 +547,7 @@ local function collectChords(notes, tuning)
     end
     active = group
 
-    if picked and #group > 1 then
+    if picked and hasMultiplePitchClasses(group) then
       local frets, owners = {}, {}
       local highest, unplaced = 0, 0
       for _, note in ipairs(group) do
@@ -1668,7 +1677,7 @@ local function drawChords(l, viewEnd)
       count = count+1
       representative, visible[count] = event,event
     end
-    if not s.notation and note and note.lane and not note.muted and event.rep == s.repeatNumber then
+    if note and note.lane and not note.muted and event.rep == s.repeatNumber then
       local onset = event.chord.a
       if onset == note.a then selectedEvent = representative
       elseif not heldEvent and note.a < onset and note.b > onset+epsilon then heldEvent = representative end
@@ -1688,7 +1697,8 @@ local function drawChords(l, viewEnd)
   s.hoverChord = hoverMarker
 
 
-  local occupied, placed = l.left-6, {}
+  local gap, placed, activeEvent = 6, {}, nil
+  local occupied = l.left-gap
   local function show(event, x, active)
     active = active or event == selectedEvent or sameRun(event,s.activeChord,s.activeRep)
       or (not s.playQN and note and note.a == event.chord.a and s.repeatNumber == event.rep)
@@ -1706,42 +1716,30 @@ local function drawChords(l, viewEnd)
     s.chordHits[#s.chordHits+1] = {event=event, x=x, y=top, w=boxW, h=boxH}
   end
   for _, event in ipairs(visible) do
+    if sameRun(event,s.activeChord,s.activeRep) then activeEvent = event end
     if s.notation then
-      local active = event == hoverMarker or sameRun(event,s.activeChord,s.activeRep)
+      local active = event == hoverMarker or event == selectedEvent or event == activeEvent
       rect(event.anchor,marker+1,active and 2 or 1,active and 6 or 3,active and "text" or "border")
     else
       rect(event.anchor-1,marker,3,8,event == hoverMarker and "amber" or "teal")
     end
     local x = clamp(event.anchor-boxW/2,l.left,right-boxW)
-    if s.notation then
+    x = math.max(x,occupied+gap)
+    if x <= right-boxW and x <= event.anchor+gap then
       placed[#placed+1] = {event=event,x=x}
-    else
-      x = math.max(x,occupied+6)
-      if x <= right-boxW and x <= event.anchor+6 then
-        placed[#placed+1] = {event=event,x=x}
-        occupied, event.shown = x+boxW, true
-      end
+      occupied, event.shown = x+boxW, true
     end
   end
   if s.notation then
-    local pitch = math.min(boxW-12,(width-boxW)/math.max(1,#placed-1))
-    -- Keep the natural spacing when it fits, then pull a crowded group back
-    -- from the right edge without discarding its later chord changes.
-    for i = 2,#placed do placed[i].x = math.max(placed[i].x,placed[i-1].x+pitch) end
-    local limit = right-boxW
-    for i = #placed,1,-1 do
-      placed[i].x = math.min(placed[i].x,limit)
-      limit = placed[i].x-pitch
-    end
-    local hovered
+    local focus = hoverMarker or (s.playQN and activeEvent) or selectedEvent or activeEvent
+    local previewX = focus and not focus.shown and clamp(focus.anchor-boxW/2,l.left,right-boxW)
+    -- A focused chord uses the space of nearby boxes while their markers stay visible.
     for _, slot in ipairs(placed) do
-      if slot.event == hoverMarker then hovered = slot
-      else show(slot.event,slot.x,false) end
+      if not previewX or slot.x+boxW+gap <= previewX or slot.x >= previewX+boxW+gap then
+        show(slot.event,slot.x,slot.event == focus)
+      end
     end
-    if hovered then
-      if pitch < boxW-18 then rect(hovered.x,top,boxW,boxH,"raised") end
-      show(hovered.event,hovered.x,true)
-    end
+    if previewX then show(focus,previewX,true) end
     return
   end
   local preview = hoverMarker and not hoverMarker.shown and hoverMarker
@@ -2109,7 +2107,7 @@ local function soundingAt(qn)
     end
   end
   local name, root
-  if #group >= 2 then name, root = chordName(group,latestPPQ) else chord = nil end
+  if hasMultiplePitchClasses(group) then name, root = chordName(group,latestPPQ) else chord = nil end
   for _, note in ipairs(group) do
     if note.lane then
       dots[#dots+1] = {id=note.id, lane=note.lane, fret=note.pitch-s.tuning[note.lane], root=note.pitch%12 == root}
